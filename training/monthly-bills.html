@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monthly Bills - Electricity Bill Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js"></script>
+</head>
+<body>
+  <nav>
+    <ul>
+      <li><a href="index.html">Dashboard</a></li>
+      <li><a href="add-reading.html">Add Reading</a></li>
+      <li><a href="readings.html">Readings</a></li>
+      <li><a href="monthly-bills.html">Monthly Bills</a></li>
+      <li><a href="reports.html">Reports</a></li>
+      <li><a href="settings.html">Settings</a></li>
+      <li><a href="about.html">About</a></li>
+    </ul>
+  </nav>
+  <div class="container">
+    <h1>Monthly Bills</h1>
+    <table id="billsTable">
+      <thead>
+        <tr><th>Month</th><th>Usage</th><th>Bill</th><th>Paid</th><th>Payment Date</th><th>Consumer Name</th><th>Action</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <script>
+    function renderBills() {
+      const ebt = window.ebt;
+      const usage = ebt.getMonthlyUsage();
+      const bills = ebt.getMonthlyBills();
+      const tbody = document.querySelector('#billsTable tbody');
+      tbody.innerHTML = '';
+      Object.keys(usage).sort().forEach(month => {
+        const paid = ebt.data.monthPaid[month] ? 'Yes' : 'No';
+        const paidClass = ebt.data.monthPaid[month] ? 'paid' : 'unpaid';
+        const hist = ebt.data.paymentHistory[month] || {};
+        // Get all unique consumer names for this month
+        const consumers = Array.from(new Set(ebt.data.readings.filter(r => ebt.getMonth(r.date) === month).map(r => r.consumer))).join(', ');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${month}</td>
+          <td>${usage[month]}</td>
+          <td>${ebt.formatMoney(bills[month])}</td>
+          <td class="${paidClass}">${paid}</td>
+          <td><input type="date" value="${hist.date || ''}" onchange="updatePayment('${month}', this.value, null)"></td>
+          <td>${consumers}</td>
+          <td>
+            <button onclick="markPaid('${month}')">Mark Paid</button>
+            <button onclick="markUnpaid('${month}')">Mark Unpaid</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+    function markPaid(month) {
+      const ebt = window.ebt;
+      const bills = ebt.getMonthlyBills();
+      const hist = ebt.data.paymentHistory[month] || {};
+      ebt.markMonthPaid(month, hist.amount || bills[month], hist.date || new Date().toISOString().slice(0,10));
+      renderBills();
+    }
+    function markUnpaid(month) {
+      window.ebt.markMonthUnpaid(month);
+      renderBills();
+    }
+    function updatePayment(month, date, amount) {
+      const ebt = window.ebt;
+      const hist = ebt.data.paymentHistory[month] || {};
+      if (date !== null) hist.date = date;
+      if (amount !== null) hist.amount = amount;
+      if (ebt.data.monthPaid[month]) ebt.markMonthPaid(month, hist.amount, hist.date);
+      else ebt.data.paymentHistory[month] = hist, ebt.save();
+    }
+    renderBills();
+  </script>
+</body>
+</html> 

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings - Electricity Bill Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js"></script>
+</head>
+<body>
+  <nav>
+    <ul>
+      <li><a href="index.html">Dashboard</a></li>
+      <li><a href="add-reading.html">Add Reading</a></li>
+      <li><a href="readings.html">Readings</a></li>
+      <li><a href="monthly-bills.html">Monthly Bills</a></li>
+      <li><a href="reports.html">Reports</a></li>
+      <li><a href="settings.html">Settings</a></li>
+      <li><a href="about.html">About</a></li>
+    </ul>
+  </nav>
+  <div class="container">
+    <h1>Settings</h1>
+    <form id="settingsForm">
+      <label>Sliding Window Size (days):
+        <input type="number" id="windowSize" min="1" required>
+      </label>
+      <label>Peak Rate per Unit:
+        <input type="number" id="peakRate" min="0" step="0.01" required>
+      </label>
+      <label>Off-Peak Rate per Unit:
+        <input type="number" id="offPeakRate" min="0" step="0.01" required>
+      </label>
+      <label>Slab Limit:
+        <input type="number" id="slabLimit" min="1" required>
+      </label>
+      <button type="submit">Save Settings</button>
+    </form>
+    <div id="msg" class="error"></div>
+  </div>
+  <script>
+    const ebt = window.ebt;
+    document.getElementById('windowSize').value = ebt.data.windowSize;
+    document.getElementById('peakRate').value = ebt.data.peakRate;
+    document.getElementById('offPeakRate').value = ebt.data.offPeakRate;
+    document.getElementById('slabLimit').value = ebt.data.slabLimit;
+    document.getElementById('settingsForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const windowSize = Number(document.getElementById('windowSize').value);
+      const peakRate = Number(document.getElementById('peakRate').value);
+      const offPeakRate = Number(document.getElementById('offPeakRate').value);
+      const slabLimit = Number(document.getElementById('slabLimit').value);
+      ebt.setWindowSize(windowSize);
+      ebt.setRates(peakRate, offPeakRate, slabLimit);
+      showMsg('Settings saved!', false);
+    });
+    function showMsg(msg, isError = true) {
+      const el = document.getElementById('msg');
+      el.textContent = msg;
+      el.className = isError ? 'error' : '';
+    }
+  </script>
+</body>
+</html> 

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports - Electricity Bill Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <nav>
+    <ul>
+      <li><a href="index.html">Dashboard</a></li>
+      <li><a href="add-reading.html">Add Reading</a></li>
+      <li><a href="readings.html">Readings</a></li>
+      <li><a href="monthly-bills.html">Monthly Bills</a></li>
+      <li><a href="reports.html">Reports</a></li>
+      <li><a href="settings.html">Settings</a></li>
+      <li><a href="about.html">About</a></li>
+    </ul>
+  </nav>
+  <div class="container">
+    <h1>Reports & Charts</h1>
+    <canvas id="usageChart" height="80"></canvas>
+    <canvas id="billChart" height="80"></canvas>
+  </div>
+  <script>
+    function renderCharts() {
+      const ebt = window.ebt;
+      const usage = ebt.getMonthlyUsage();
+      const bills = ebt.getMonthlyBills();
+      const months = Object.keys(usage).sort();
+      const usageData = months.map(m => usage[m]);
+      const billData = months.map(m => bills[m]);
+      // Usage chart
+      new Chart(document.getElementById('usageChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: months,
+          datasets: [{ label: 'Usage (units)', data: usageData, backgroundColor: '#3498db' }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+      // Bill chart
+      new Chart(document.getElementById('billChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: months,
+          datasets: [{ label: 'Bill (₹)', data: billData, backgroundColor: '#27ae60' }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+    }
+    renderCharts();
+  </script>
+</body>
+</html> 

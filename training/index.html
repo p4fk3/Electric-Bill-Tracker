@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Electricity Bill Tracker - Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js"></script>
+</head>
+<body>
+  <nav>
+    <ul>
+      <li><a href="index.html">Dashboard</a></li>
+      <li><a href="add-reading.html">Add Reading</a></li>
+      <li><a href="readings.html">Readings</a></li>
+      <li><a href="monthly-bills.html">Monthly Bills</a></li>
+      <li><a href="reports.html">Reports</a></li>
+      <li><a href="settings.html">Settings</a></li>
+      <li><a href="about.html">About</a></li>
+    </ul>
+  </nav>
+  <div class="container">
+    <h1>Welcome to the Electricity Bill Tracker</h1>
+    <div id="login-section" style="display:none;">
+      <h2>Operator Login</h2>
+      <form id="loginForm">
+        <label>Operator Name:
+          <input type="text" id="loginOperator" required>
+        </label>
+        <label>Password:
+          <input type="password" id="loginPass" required>
+        </label>
+        <button type="submit">Login</button>
+      </form>
+      <div style="margin-top:10px;">
+        <a href="#" id="showRegister">Register</a> | <a href="#" id="showReset">Forgot Password?</a>
+      </div>
+      <div id="loginMsg" class="error"></div>
+    </div>
+    <div id="register-section" style="display:none;">
+      <h2>Operator Registration</h2>
+      <form id="registerForm">
+        <label>Operator Name:
+          <input type="text" id="registerOperator" required>
+        </label>
+        <label>Password:
+          <input type="password" id="registerPass" required>
+        </label>
+        <label>Confirm Password:
+          <input type="password" id="registerPass2" required>
+        </label>
+        <button type="submit">Register</button>
+      </form>
+      <div style="margin-top:10px;"><a href="#" id="backToLogin1">Back to Login</a></div>
+      <div id="registerMsg" class="error"></div>
+    </div>
+    <div id="reset-section" style="display:none;">
+      <h2>Reset Password</h2>
+      <form id="resetForm">
+        <label>Operator Name:
+          <input type="text" id="resetOperator" required>
+        </label>
+        <label>New Password:
+          <input type="password" id="resetPass" required>
+        </label>
+        <button type="submit">Reset Password</button>
+      </form>
+      <div style="margin-top:10px;"><a href="#" id="backToLogin2">Back to Login</a></div>
+      <div id="resetMsg" class="error"></div>
+    </div>
+    <div id="operator-section" style="display:none;">
+      <div id="operatorWelcome"></div>
+      <button id="logoutBtn">Logout</button>
+      <div id="dashboard-summary">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+  <script>
+    // --- Operator Auth Demo ---
+    const USER_KEY = 'ebt_user';
+    const USERS_KEY = 'ebt_users';
+    function getUsers() {
+      return JSON.parse(localStorage.getItem(USERS_KEY) || '{}');
+    }
+    function setUsers(users) {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    }
+    async function hashPassword(pw) {
+      const enc = new TextEncoder().encode(pw);
+      const buf = await crypto.subtle.digest('SHA-256', enc);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    function isLoggedIn() {
+      return !!localStorage.getItem(USER_KEY);
+    }
+    function showLogin() {
+      document.getElementById('login-section').style.display = '';
+      document.getElementById('register-section').style.display = 'none';
+      document.getElementById('reset-section').style.display = 'none';
+      document.getElementById('operator-section').style.display = 'none';
+    }
+    function showRegister() {
+      document.getElementById('login-section').style.display = 'none';
+      document.getElementById('register-section').style.display = '';
+      document.getElementById('reset-section').style.display = 'none';
+      document.getElementById('operator-section').style.display = 'none';
+    }
+    function showReset() {
+      document.getElementById('login-section').style.display = 'none';
+      document.getElementById('register-section').style.display = 'none';
+      document.getElementById('reset-section').style.display = '';
+      document.getElementById('operator-section').style.display = 'none';
+    }
+    function showOperator() {
+      document.getElementById('login-section').style.display = 'none';
+      document.getElementById('register-section').style.display = 'none';
+      document.getElementById('reset-section').style.display = 'none';
+      document.getElementById('operator-section').style.display = '';
+      const operator = localStorage.getItem(USER_KEY);
+      document.getElementById('operatorWelcome').innerHTML = `<b>Welcome, Operator ${operator}!</b>`;
+      renderDashboard();
+    }
+    document.getElementById('showRegister').onclick = e => { e.preventDefault(); showRegister(); };
+    document.getElementById('showReset').onclick = e => { e.preventDefault(); showReset(); };
+    document.getElementById('backToLogin1').onclick = e => { e.preventDefault(); showLogin(); };
+    document.getElementById('backToLogin2').onclick = e => { e.preventDefault(); showLogin(); };
+
+    document.getElementById('loginForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const operator = document.getElementById('loginOperator').value;
+      const pass = document.getElementById('loginPass').value;
+      if (!operator || !pass) return showLoginMsg('Operator name and password required.');
+      const users = getUsers();
+      if (!users[operator]) return showLoginMsg('Operator not found. Please register.');
+      const hash = await hashPassword(pass);
+      if (users[operator] !== hash) return showLoginMsg('Incorrect password.');
+      localStorage.setItem(USER_KEY, operator);
+      showOperator();
+    });
+    document.getElementById('registerForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const operator = document.getElementById('registerOperator').value;
+      const pass = document.getElementById('registerPass').value;
+      const pass2 = document.getElementById('registerPass2').value;
+      if (!operator || !pass || !pass2) return showRegisterMsg('All fields required.');
+      if (pass !== pass2) return showRegisterMsg('Passwords do not match.');
+      const users = getUsers();
+      if (users[operator]) return showRegisterMsg('Operator already exists.');
+      const hash = await hashPassword(pass);
+      users[operator] = hash;
+      setUsers(users);
+      showRegisterMsg('Registration successful! You can now log in.', false);
+      setTimeout(showLogin, 1200);
+    });
+    document.getElementById('resetForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const operator = document.getElementById('resetOperator').value;
+      const pass = document.getElementById('resetPass').value;
+      if (!operator || !pass) return showResetMsg('All fields required.');
+      const users = getUsers();
+      if (!users[operator]) return showResetMsg('Operator not found.');
+      const hash = await hashPassword(pass);
+      users[operator] = hash;
+      setUsers(users);
+      showResetMsg('Password reset! You can now log in.', false);
+      setTimeout(showLogin, 1200);
+    });
+    function showLoginMsg(msg) {
+      document.getElementById('loginMsg').textContent = msg;
+    }
+    function showRegisterMsg(msg, isError = true) {
+      document.getElementById('registerMsg').textContent = msg;
+      document.getElementById('registerMsg').className = isError ? 'error' : '';
+    }
+    function showResetMsg(msg, isError = true) {
+      document.getElementById('resetMsg').textContent = msg;
+      document.getElementById('resetMsg').className = isError ? 'error' : '';
+    }
+    document.getElementById('logoutBtn').addEventListener('click', function() {
+      localStorage.removeItem(USER_KEY);
+      showLogin();
+    });
+    function renderDashboard() {
+      const ebt = window.ebt;
+      const readings = ebt.data.readings;
+      const allTotal = readings.reduce((sum, r) => sum + Number(r.units), 0);
+      const allBill = ebt.calculateBillForReadings(readings);
+      const bills = ebt.getMonthlyBills();
+      let outstanding = 0;
+      Object.keys(bills).forEach(month => {
+        if (!ebt.data.monthPaid[month]) outstanding += bills[month];
+      });
+      // Group readings by consumer
+      const consumerMap = {};
+      readings.forEach(r => {
+        if (!r.consumer) return;
+        if (!consumerMap[r.consumer]) consumerMap[r.consumer] = [];
+        consumerMap[r.consumer].push(r);
+      });
+      const consumerRows = Object.keys(consumerMap).map(name => {
+        const usage = consumerMap[name].reduce((sum, r) => sum + Number(r.units), 0);
+        const bill = consumerMap[name].reduce((sum, r) => sum + (r.amount || 0), 0);
+        return `<tr><td>${name}</td><td>${usage}</td><td>${ebt.formatMoney(bill)}</td></tr>`;
+      }).join('');
+      document.getElementById('dashboard-summary').innerHTML = `
+        <h2>Summary of Consumers</h2>
+        <table style="width:100%;margin-bottom:16px;"><thead><tr><th>Consumer Name</th><th>Total Usage</th><th>Total Bill</th></tr></thead><tbody>${consumerRows || '<tr><td colspan=3>No consumers</td></tr>'}</tbody></table>
+        <b>Total usage:</b> ${allTotal} units<br>
+        <b>Total bill:</b> ${ebt.formatMoney(allBill)}<br>
+        <b>Outstanding (unpaid) amount:</b> <span style="color:red;">${ebt.formatMoney(outstanding)}</span>
+      `;
+    }
+    function exportReadingsCSV() {
+      const readings = window.ebt.data.readings;
+      let csv = 'consumer,date,units,type,amount\n';
+      readings.forEach(r => {
+        csv += `"${r.consumer || ''}","${r.date}",${r.units},"${r.type}",${r.amount}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'readings.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function importReadingsCSV(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const text = e.target.result;
+        const lines = text.trim().split('\n');
+        if (!lines[0].toLowerCase().includes('consumer')) {
+          document.getElementById('importMsg').textContent = 'Invalid CSV format.';
+          return;
+        }
+        let count = 0;
+        for (let i = 1; i < lines.length; i++) {
+          const [consumer, date, units, type, amount] = lines[i].split(',').map(s => s.replace(/^"|"$/g, '').trim());
+          if (!date || !units || !type || !amount) continue;
+          if (window.ebt.data.readings.some(r => r.date === date)) continue; // skip duplicates
+          window.ebt.addReading({ consumer, date, units: Number(units), type, amount: Number(amount) });
+          count++;
+        }
+        window.ebt.save();
+        renderTable();
+        document.getElementById('importMsg').textContent = `Imported ${count} readings.`;
+        setTimeout(() => { document.getElementById('importMsg').textContent = ''; }, 2000);
+      };
+      reader.readAsText(file);
+    }
+    // On load
+    if (isLoggedIn()) showOperator();
+    else showLogin();
+  </script>
+</body>
+</html> 
